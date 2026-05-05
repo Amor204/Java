@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="pt-pt">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sou Programador - POO</title>
+    <style>
+        :root {
+            --primary-blue: #00a2ff;
+            --success-green: #2ecc71;
+            --error-red: #e74c3c;
+            --bg-dark: #121212;
+            --card-dark: #1e1e1e;
+            --text-light: #e0e0e0;
+        }
+
+        body {
+            background-color: var(--bg-dark);
+            color: var(--text-light);
+            font-family: 'Segoe UI', Roboto, sans-serif;
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 15px;
+        }
+
+        #app-container {
+            background-color: var(--card-dark);
+            width: 100%;
+            max-width: 550px;
+            padding: 25px;
+            border-radius: 20px;
+            box-shadow: 0 0 30px rgba(0, 162, 255, 0.2);
+            border: 1px solid #333;
+        }
+
+        h1 { color: var(--primary-blue); text-align: center; margin-bottom: 10px; }
+
+        .stats {
+            display: flex;
+            justify-content: space-around;
+            background: #252525;
+            padding: 10px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            font-size: 0.9em;
+        }
+
+        /* Painel de Ajudas */
+        .powerups {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            justify-content: center;
+        }
+
+        .power-btn {
+            background: transparent;
+            border: 1px solid var(--primary-blue);
+            color: var(--primary-blue);
+            padding: 8px 12px;
+            border-radius: 20px;
+            cursor: pointer;
+            font-size: 0.8em;
+            transition: 0.3s;
+        }
+
+        .power-btn:disabled {
+            border-color: #444;
+            color: #444;
+            cursor: not-allowed;
+            text-decoration: line-through;
+        }
+
+        #question-text {
+            font-size: 1.15em;
+            margin-bottom: 20px;
+            text-align: center;
+            line-height: 1.4;
+        }
+
+        .options-grid {
+            display: grid;
+            gap: 12px;
+        }
+
+        .option-btn {
+            background-color: #2c2c2c;
+            color: white;
+            border: 2px solid #333;
+            padding: 15px;
+            border-radius: 12px;
+            cursor: pointer;
+            font-size: 1em;
+            text-align: left;
+            transition: all 0.2s;
+        }
+
+        .option-btn:hover:not(:disabled) { border-color: var(--primary-blue); }
+
+        .correct { background-color: var(--success-green) !important; border-color: var(--success-green) !important; }
+        .wrong { background-color: var(--error-red) !important; border-color: var(--error-red) !important; }
+
+        #result-screen { display: none; text-align: center; }
+        
+        .prize-tag { font-size: 2em; color: var(--success-green); margin: 20px 0; font-weight: bold; }
+        
+        #hint-text { color: #f1c40f; font-style: italic; margin-top: 10px; font-size: 0.9em; display: none; }
+    </style>
+</head>
+<body>
+
+<div id="app-container">
+    <div id="game-screen">
+        <h1>Eu Sei</h1>
+        
+        <div class="stats">
+            <span>Nível: <b id="level">1</b></span>
+            <span>Saldo: <b id="prize">0</b> Kz</span>
+        </div>
+
+        <div class="powerups">
+            <button id="btn-hint" class="power-btn" onclick="useHint()">💡 Dica</button>
+            <button id="btn-skip" class="power-btn" onclick="useSkip()">⏭️ Pular</button>
+            <button id="btn-reveal" class="power-btn" onclick="useReveal()">✔️ Resposta</button>
+        </div>
+
+        <div id="question-text"></div>
+        <div id="hint-text"></div>
+        
+        <div class="options-grid" id="options"></div>
+    </div>
+
+    <div id="result-screen">
+        <h2 id="res-title">Fim de Jogo!</h2>
+        <div class="prize-tag"><span id="final-prize">0</span> Kz</div>
+        <button class="option-btn" style="width:100%; text-align:center" onclick="initGame()">Novo Jogo</button>
+    </div>
+</div>
+
+<script>
+    const database = [
+        { q: "O que é uma Classe Abstrata?", hint: "Pense nela como um 'molde' incompleto.", options: ["Classe que não pode ser instanciada", "Classe que não permite herança", "Uma interface com atributos", "Classe que só tem métodos estáticos"], correct: 0 },
+        { q: "Qual a sintaxe correta para Interface?", hint: "Usa-se uma palavra chave específica em vez de 'class'.", options: ["abstract class X", "new Interface X", "public interface X", "implements X"], correct: 2 },
+        { q: "Métodos abstratos têm corpo (código)?", hint: "Eles são apenas declarações ou protótipos.", options: ["Sim, sempre", "Não, apenas o protótipo", "Só se forem públicos", "Só em classes filhas"], correct: 1 },
+        { q: "Uma interface pode ter métodos concretos?", hint: "Lembre-se da regra básica sobre 'coleção de métodos abstratos'.", options: ["Sim", "Apenas se forem privados", "Não são aceites", "Só na versão antiga do Java"], correct: 2 },
+        { q: "Qual o modificador para membros herdáveis mas não públicos?", hint: "Começa com P e termina com D.", options: ["Private", "Protected", "Internal", "Static"], correct: 1 },
+        { q: "Para que serve 'extends'?", hint: "Relacionado ao pilar da Herança.", options: ["Para criar interfaces", "Para herdar de uma classe", "Para instanciar objetos", "Para apagar métodos"], correct: 1 },
+        { q: "O que acontece se tentar instanciar uma classe abstrata?", hint: "O compilador Java não permite 'new ClasseAbstrata()'.", options: ["O programa corre normalmente", "Ocorre um erro de compilação", "O Java cria uma interface", "O computador desliga"], correct: 1 },
+        { q: "Onde o método 'registar()' deve ser implementado?", hint: "Na classe que herda da base abstrata.", options: ["Na classe Pessoa", "Na classe Estudante", "Na classe Main", "Em nenhuma"], correct: 1 },
+        { q: "Qual o prémio base por cada acerto no Nível 1?", hint: "O valor em Kwanzas que definiste.", options: ["100 Kz", "500 Kz", "200 Kz", "50 Kz"], correct: 2 },
+        { q: "Uma classe pode implementar quantas interfaces?", hint: "Diferente da herança de classes, aqui não há limite de uma só.", options: ["Apenas uma", "Nenhuma", "Múltiplas", "Apenas duas"], correct: 2 }
+    ];
+
+    let currentQuestions = [];
+    let currentIndex = 0;
+    let prize = 0;
+    let powerups = { hint: true, skip: true, reveal: true };
+
+    function initGame() {
+        // Baralhar as perguntas (Random)
+        currentQuestions = [...database].sort(() => Math.random() - 0.5);
+        currentIndex = 0;
+        prize = 0;
+        powerups = { hint: true, skip: true, reveal: true };
+        
+        document.getElementById('result-screen').style.display = 'none';
+        document.getElementById('game-screen').style.display = 'block';
+        resetPowerupButtons();
+        updateDisplay();
+        showQuestion();
+    }
+
+    function showQuestion() {
+        const qData = currentQuestions[currentIndex];
+        document.getElementById('question-text').innerText = qData.q;
+        document.getElementById('hint-text').style.display = 'none';
+        
+        const container = document.getElementById('options');
+        container.innerHTML = '';
+
+        qData.options.forEach((opt, i) => {
+            const btn = document.createElement('button');
+            btn.className = 'option-btn';
+            btn.innerText = opt;
+            btn.onclick = () => checkAnswer(i, btn);
+            container.appendChild(btn);
+        });
+    }
+
+    function checkAnswer(idx, btn) {
+        const correct = currentQuestions[currentIndex].correct;
+        const btns = document.querySelectorAll('.option-btn');
+        btns.forEach(b => b.disabled = true);
+
+        if(idx === correct) {
+            btn.classList.add('correct');
+            prize += 200;
+            setTimeout(() => {
+                currentIndex++;
+                if(currentIndex < currentQuestions.length) {
+                    updateDisplay();
+                    showQuestion();
+                } else {
+                    endGame(true);
+                }
+            }, 1000);
+        } else {
+            btn.classList.add('wrong');
+            btns[correct].classList.add('correct');
+            setTimeout(() => endGame(false), 1500);
+        }
+    }
+
+    // Funções de Ajuda
+    function useHint() {
+        if(powerups.hint) {
+            document.getElementById('hint-text').innerText = "💡 " + currentQuestions[currentIndex].hint;
+            document.getElementById('hint-text').style.display = 'block';
+            powerups.hint = false;
+            document.getElementById('btn-hint').disabled = true;
+        }
+    }
+
+    function useSkip() {
+        if(powerups.skip) {
+            powerups.skip = false;
+            document.getElementById('btn-skip').disabled = true;
+            currentIndex++;
+            if(currentIndex < currentQuestions.length) showQuestion(); else endGame(true);
+        }
+    }
+
+    function useReveal() {
+        if(powerups.reveal) {
+            const correct = currentQuestions[currentIndex].correct;
+            const btns = document.querySelectorAll('.option-btn');
+            btns[correct].style.border = "2px solid #f1c40f";
+            btns[correct].style.boxShadow = "0 0 15px #f1c40f";
+            powerups.reveal = false;
+            document.getElementById('btn-reveal').disabled = true;
+        }
+    }
+
+    function updateDisplay() {
+        document.getElementById('prize').innerText = prize;
+        document.getElementById('level').innerText = Math.floor(currentIndex/3) + 1;
+    }
+
+    function resetPowerupButtons() {
+        document.getElementById('btn-hint').disabled = false;
+        document.getElementById('btn-skip').disabled = false;
+        document.getElementById('btn-reveal').disabled = false;
+    }
+
+    function endGame(win) {
+        document.getElementById('game-screen').style.display = 'none';
+        document.getElementById('result-screen').style.display = 'block';
+        document.getElementById('final-prize').innerText = prize;
+        document.getElementById('res-title').innerText = win ? "🏆 Magnífico!" : "💥 Game Over";
+    }
+
+    initGame();
+</script>
+</body>
+</html>
